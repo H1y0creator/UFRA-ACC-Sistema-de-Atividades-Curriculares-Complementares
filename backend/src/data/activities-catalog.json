@@ -1,0 +1,255 @@
+{
+  "source": "Quadro 12 — Carga Horária de Atividades Curriculares Complementares (tabela UFRA 2026)",
+  "version": 3,
+  "referenceYear": "2026",
+  "categories": [
+    {
+      "id": "pesquisa",
+      "label": "Atividades de pesquisa",
+      "maxTotal": 80,
+      "activities": [
+        {
+          "id": "pesq_apresentacao_regional",
+          "label": "Apresentação oral/banner de trabalhos em eventos técnico-científicos da área — Regional",
+          "maxHours": 15
+        },
+        {
+          "id": "pesq_apresentacao_nacional",
+          "label": "Apresentação oral/banner de trabalhos em eventos técnico-científicos da área — Nacional",
+          "maxHours": 20
+        },
+        {
+          "id": "pesq_apresentacao_internacional",
+          "label": "Apresentação oral/banner de trabalhos em eventos técnico-científicos da área — Internacional",
+          "maxHours": 30
+        },
+        {
+          "id": "pesq_evento_regional",
+          "label": "Participação em eventos científicos da área — Regional",
+          "maxHours": 15
+        },
+        {
+          "id": "pesq_evento_nacional",
+          "label": "Participação em eventos científicos da área — Nacional",
+          "maxHours": 25
+        },
+        {
+          "id": "pesq_evento_internacional",
+          "label": "Participação em eventos científicos da área — Internacional",
+          "maxHours": 35
+        },
+        {
+          "id": "pesq_anais_nacional_resumo_simples",
+          "label": "Publicação em anais de eventos científicos nacionais — Resumo simples",
+          "maxHours": 25
+        },
+        {
+          "id": "pesq_anais_nacional_resumo_expandido",
+          "label": "Publicação em anais de eventos científicos nacionais — Resumo expandido",
+          "maxHours": 30
+        },
+        {
+          "id": "pesq_anais_nacional_artigo_completo",
+          "label": "Publicação em anais de eventos científicos nacionais — Artigo completo",
+          "maxHours": 40
+        },
+        {
+          "id": "pesq_anais_internacional_resumo_simples",
+          "label": "Publicação em anais de eventos científicos internacionais — Resumo simples",
+          "maxHours": 30
+        },
+        {
+          "id": "pesq_anais_internacional_resumo_expandido",
+          "label": "Publicação em anais de eventos científicos internacionais — Resumo expandido",
+          "maxHours": 40
+        },
+        {
+          "id": "pesq_anais_internacional_artigo_completo",
+          "label": "Publicação em anais de eventos científicos internacionais — Artigo completo",
+          "maxHours": 50
+        },
+        {
+          "id": "pesq_periodico_nacional",
+          "label": "Publicação de artigos completos em periódicos indexados — Nacional",
+          "maxHours": 40
+        },
+        {
+          "id": "pesq_periodico_internacional",
+          "label": "Publicação de artigos completos em periódicos indexados — Internacional",
+          "maxHours": 70
+        },
+        {
+          "id": "pesq_iniciacao_cientifica",
+          "label": "Bolsista ou voluntário em projetos de iniciação científica ou de inovação",
+          "maxHours": 70
+        },
+        {
+          "id": "pesq_software_patente",
+          "label": "Registro de software ou patente",
+          "maxHours": 70
+        }
+      ]
+    },
+    {
+      "id": "extensao",
+      "label": "Atividades de extensão",
+      "maxTotal": 80,
+      "activities": [
+        {
+          "id": "ext_evento_regional",
+          "label": "Participação em eventos de extensão universitária — Regional",
+          "maxHours": 15
+        },
+        {
+          "id": "ext_evento_nacional",
+          "label": "Participação em eventos de extensão universitária — Nacional",
+          "maxHours": 25
+        },
+        {
+          "id": "ext_evento_internacional",
+          "label": "Participação em eventos de extensão universitária — Internacional",
+          "maxHours": 30
+        },
+        {
+          "id": "ext_comissao_evento",
+          "label": "Membro de comissão organizadora de eventos",
+          "maxHours": 30
+        },
+        {
+          "id": "ext_pet",
+          "label": "Membro de PET",
+          "maxHours": 60
+        },
+        {
+          "id": "ext_publicacao_produto",
+          "label": "Publicações e produtos acadêmicos decorrentes das ações de extensão",
+          "maxHours": 30
+        },
+        {
+          "id": "ext_bolsista_programa",
+          "label": "Bolsista em programa institucional de extensão",
+          "maxHours": 60
+        },
+        {
+          "id": "ext_estagio_nao_obrigatorio",
+          "label": "Participação em estágios não obrigatórios",
+          "maxHours": 70
+        },
+        {
+          "id": "ext_treinamento",
+          "label": "Participação em treinamentos",
+          "maxHours": 40
+        },
+        {
+          "id": "ext_equipes_esportivas",
+          "label": "Participação em equipes esportivas institucionais",
+          "maxHours": 20
+        },
+        {
+          "id": "ext_curso_area_afim",
+          "label": "Participação em cursos online/presenciais em áreas afins do curso",
+          "maxHours": 40
+        },
+        {
+          "id": "ext_intercambio",
+          "label": "Participação em programas de intercâmbio interinstitucional",
+          "maxHours": 40
+        },
+        {
+          "id": "ext_empreendedorismo",
+          "label": "Participação em grupo de empreendedorismo",
+          "maxHours": 50
+        },
+        {
+          "id": "ext_hackathons",
+          "label": "Participação em hackathons e desafios de programação e simulação",
+          "maxHours": 50
+        },
+        {
+          "id": "ext_auxilio_aplicativos",
+          "label": "Auxílio na criação de aplicativos ou módulos para empresas, entes governamentais etc.",
+          "maxHours": 50
+        },
+        {
+          "id": "ext_opensource",
+          "label": "Contribuições em projetos open source",
+          "maxHours": 30
+        }
+      ]
+    },
+    {
+      "id": "ensino",
+      "label": "Atividades de ensino",
+      "maxTotal": 80,
+      "activities": [
+        {
+          "id": "ens_monitoria",
+          "label": "Monitoria acadêmica",
+          "maxHours": 60
+        },
+        {
+          "id": "ens_optativa_ufra",
+          "label": "Aprovação em disciplinas optativas na própria UFRA",
+          "maxHours": 40
+        },
+        {
+          "id": "ens_optativa_outra_ifes",
+          "label": "Aprovação em disciplinas optativas em outras IFES",
+          "maxHours": 40
+        },
+        {
+          "id": "ens_grupo_estudos",
+          "label": "Participação em grupo de estudos cadastrados",
+          "maxHours": 30
+        },
+        {
+          "id": "ens_idiomas",
+          "label": "Participação em cursos de idiomas",
+          "maxHours": 30
+        },
+        {
+          "id": "ens_proficiencia",
+          "label": "Aprovação em exame de proficiência em língua estrangeira",
+          "maxHours": 60
+        },
+        {
+          "id": "ens_eletiva_excedente",
+          "label": "Carga horária excedente de disciplina eletiva de 45h (além das 30h computadas como Eletiva I/II)",
+          "maxHours": 15
+        }
+      ]
+    },
+    {
+      "id": "administrativas",
+      "label": "Atividades administrativas",
+      "maxTotal": 50,
+      "activities": [
+        {
+          "id": "adm_conselhos_superiores",
+          "label": "Membro de conselhos superiores",
+          "maxHours": 40
+        },
+        {
+          "id": "adm_apoio_coordenacao",
+          "label": "Apoio à coordenação de curso",
+          "maxHours": 35
+        },
+        {
+          "id": "adm_colegiado_campus",
+          "label": "Membro de colegiado de campus",
+          "maxHours": 30
+        },
+        {
+          "id": "adm_representante_turma",
+          "label": "Representante de turma",
+          "maxHours": 30
+        },
+        {
+          "id": "adm_vice_representante_turma",
+          "label": "Vice-representante de turma",
+          "maxHours": 15
+        }
+      ]
+    }
+  ]
+}
