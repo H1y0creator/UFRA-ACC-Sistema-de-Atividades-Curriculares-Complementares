@@ -159,19 +159,4 @@ Consulte [`SECURITY.md`](SECURITY.md).
 - A tabela oficial deve ser fornecida e conferida pelo usuário. O catálogo estático é fallback para testes e chamadas locais.
 - A configuração descrita para Cloudflare Quick Tunnel é temporária e destinada a piloto, não a produção.
 
-## Roadmap sugerido
 
-- [ ] Adicionar autenticação e autorização para estudantes e operadores.
-- [ ] Definir política de armazenamento e exclusão dos comprovantes.
-- [ ] Adicionar testes de integração para o fluxo completo.
-- [ ] Registrar logs sem expor dados pessoais.
-- [ ] Revisar acessibilidade e responsividade da interface.
-- [ ] Preparar implantação segura para ambiente institucional.
-
-## Contribuição
-
-Consulte [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Licença
-
-Ainda não foi definida uma licença de distribuição. Até que uma licença seja adicionada, todos os direitos permanecem reservados aos respectivos titulares.
