@@ -1,0 +1,335 @@
+{
+  "name": "UFRA ACC — Analisar, revisar e gerar DOCX",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "analisar-comprovantes",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ufra-webhook-analysis",
+      "name": "Receber comprovantes para análise",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        260
+      ],
+      "webhookId": "a3a6e4ad-c8ee-4e7a-90c5-b9b4f11cf001"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first();\nconst body = item.json.body || item.json || {};\nlet student = body.student || {};\nif (typeof student === 'string') {\n  try { student = JSON.parse(student); }\n  catch { throw new Error('O campo student não contém JSON válido.'); }\n}\nconst required = ['nome', 'matricula', 'email', 'ano_ingresso', 'polo', 'periodo_letivo'];\nfor (const field of required) {\n  if (!String(student[field] ?? '').trim()) throw new Error(`Campo obrigatório ausente: ${field}.`);\n}\nlet catalog = body.tabelaHorasCatalog || body.tabela_horas_catalog || null;\nif (typeof catalog === 'string') {\n  try { catalog = JSON.parse(catalog); }\n  catch { throw new Error('A tabela da turma não chegou em JSON válido.'); }\n}\nif (!catalog?.selectedFromRepository || !Array.isArray(catalog.categories) || !catalog.categories.length) {\n  throw new Error('O backend não enviou a tabela interna selecionada pelo ano de ingresso. Confira o cadastro do PDF da turma.');\n}\nfor (const category of catalog.categories) {\n  if (!category.id || !Number.isFinite(Number(category.maxTotal)) || !Array.isArray(category.activities)) {\n    throw new Error('A tabela contém uma categoria sem teto acumulado válido.');\n  }\n  for (const activity of category.activities) {\n    if (!activity.id || !activity.label || !Number.isFinite(Number(activity.maxHours))) {\n      throw new Error(`A tabela contém uma atividade sem limite válido na categoria ${category.label || category.id}.`);\n    }\n  }\n}\nconst binary = item.binary || {};\nconst keys = Object.keys(binary)\n  .filter(key => /^comprovante_\\d+$/.test(key))\n  .sort((a,b) => Number(a.split('_')[1]) - Number(b.split('_')[1]));\nif (!keys.length) throw new Error('Nenhuma página de comprovante chegou ao workflow.');\nif (keys.length > 30) throw new Error('O limite é de 30 páginas por análise.');\n\nconst catalogDescription = catalog.categories.map(category => {\n  const activities = category.activities.map(activity =>\n    `- ${activity.id}: ${activity.label}; máximo por atividade: ${activity.maxHours} h` +\n    (activity.minCertifiedHours !== undefined ? `; mínimo comprovado: ${activity.minCertifiedHours} h` : '')\n  ).join('\\n');\n  return `CATEGORIA ${category.id} — ${category.label} — teto acumulado: ${category.maxTotal} h\\n${activities}`;\n}).join('\\n\\n');\n\nfunction fieldText(value) {\n  if (Array.isArray(value)) return value.map(v => String(v ?? '')).join('\\n').trim();\n  if (value && typeof value === 'object') return String(value.value || value.text || '').trim();\n  return String(value ?? '').trim();\n}\n\nreturn keys.map((key, index) => {\n  const pageNumber = Number(key.split('_')[1]);\n  const extractedText = fieldText(body[`texto_comprovante_${pageNumber}`] || body[`texto_comprovante_${index + 1}`]);\n  const aiPrompt = `Você está lendo um certificado ou comprovante de Atividades Curriculares Complementares (ACC) de um estudante da UFRA.\n\nFONTE PRIMÁRIA: TEXTO EXTRAÍDO DIRETAMENTE DO PDF. Use esse texto para identificar nomes, instituição, datas e carga horária. A imagem anexada é uma fonte complementar para conferir elementos visuais ou resolver ambiguidades. Não descarte informações claramente presentes no texto extraído.\n\nTEXTO EXTRAÍDO DA PÁGINA ${pageNumber}:\n${extractedText || '[Nenhum texto selecionável foi encontrado nesta página. Leia a imagem anexada.]'}\n\nA tabela abaixo foi selecionada pelo backend usando os quatro primeiros dígitos da matrícula. Use exclusivamente esses IDs e rótulos. Não invente uma atividade nem use uma atividade que não exista nesta tabela.\n\nResponda SOMENTE JSON válido, sem Markdown, com esta estrutura:\n{\n  \"atividades\": [\n    {\n      \"tipo_id\": \"ID_EXATO_DA_TABELA_OU_VAZIO_SE_NAO_HOUVER_CORRESPONDENCIA\",\n      \"nome_atividade\": \"nome específico do projeto, curso, evento ou atividade indicado no comprovante\",\n      \"instituicao\": \"instituição emissora ou responsável; string vazia se não identificada\",\n      \"periodo_data\": \"data ou período explicitamente impresso; indique 'Emissão:' se for a data de emissão do certificado\",\n      \"horas_comprovadas\": null,\n      \"confianca_ia\": \"alta|media|baixa\",\n      \"observacoes\": \"dúvida ou motivo de classificação pendente; string vazia se não houver\"\n    }\n  ],\n  \"observacao_pagina\": \"string vazia se não houver observação\"\n}\n\nREGRAS IMPORTANTES:\n1. Extraia horas da frase de carga horária, por exemplo 'CARGA HORÁRIA TOTAL: 100 HORAS'. Retorne o número 100 em horas_comprovadas, sem substituir pelo limite da tabela.\n2. Não confunda a carga horária total do certificado com o crédito permitido pela UFRA. O backend calculará o crédito depois que o estudante revisar e confirmar.\n3. A data no rodapé pode ser somente a data de emissão; escreva 'Emissão: ...' quando não houver período de realização explícito.\n4. Classifique apenas se houver correspondência real com uma atividade da tabela. Caso contrário, deixe tipo_id vazio e explique que a categoria precisa ser escolhida pelo estudante.\n5. Não invente nomes, instituição, data, período nem horas.\n6. Se a página contiver um certificado, retorne um objeto. Se houver mais de um comprovante distinto, retorne um objeto para cada um.\n7. Se a imagem estiver ilegível, use o texto extraído quando disponível. Se nenhuma fonte permitir ler a página, retorne atividades vazia e explique isso em observacao_pagina.\n8. Não declare aprovação oficial ou validação da UFRA.\n\nALUNO: ${String(student.nome)}; MATRÍCULA: ${String(student.matricula)}; TURMA: ${String(student.ano_ingresso)}.\nFONTE DA TABELA: ${String(body.tabelaHorasFonte || catalog.source || 'tabela interna da turma')}.\nREGRAS DA TABELA DA TURMA:\n${catalogDescription}`;\n\n  return {\n    json: {\n      student,\n      pageNumber,\n      fileName: binary[key].fileName || `comprovante-pagina-${pageNumber}.jpg`,\n      extractedText,\n      hasSelectableText: extractedText.replace(/\\s/g, '').length >= 30,\n      catalog,\n      tableSource: String(body.tabelaHorasFonte || catalog.source || ''),\n      aiPrompt,\n    },\n    binary: { data: binary[key] },\n  };\n});"
+      },
+      "id": "ufra-organize-analysis-pages",
+      "name": "Organizar páginas dos comprovantes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "ufra-loop-analysis-pages",
+      "name": "Loop - páginas dos comprovantes",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        480,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "text": "={{ $json.aiPrompt }}",
+        "inputType": "base64",
+        "binaryPropertyName": "data",
+        "simplify": true,
+        "options": {
+          "detail": "high",
+          "maxTokens": 2000
+        }
+      },
+      "id": "ufra-openai-analyze-page",
+      "name": "Analisar página com OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        720,
+        460
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inputItem = $input.first();\nconst input = inputItem?.json || {};\nconst original = $('Loop - páginas dos comprovantes').item;\n\nfunction extractText(value, depth = 0) {\n  if (depth > 12 || value === null || value === undefined) return '';\n  if (typeof value === 'string') return value.trim();\n  if (Array.isArray(value)) {\n    for (const part of value) {\n      if (part && typeof part === 'object' && ['output_text', 'text'].includes(part.type)\n        && typeof part.text === 'string' && part.text.trim()) return part.text.trim();\n    }\n    for (const part of value) {\n      const found = extractText(part, depth + 1);\n      if (found) return found;\n    }\n    return '';\n  }\n  if (typeof value !== 'object') return '';\n  for (const key of ['output_text', 'text', 'response', 'answer', 'generated_text', 'completion']) {\n    if (typeof value[key] === 'string' && value[key].trim()) return value[key].trim();\n  }\n  for (const key of ['output', 'content', 'message', 'choices', 'data', 'result']) {\n    if (value[key] !== undefined) {\n      const found = extractText(value[key], depth + 1);\n      if (found) return found;\n    }\n  }\n  return '';\n}\n\nlet analysis = null;\nlet parseWarning = '';\nconst response = extractText(input);\nif (response) {\n  let text = String(response).trim()\n    .replace(/^```(?:json)?\\s*/i, '')\n    .replace(/\\s*```$/i, '')\n    .trim();\n  const first = text.indexOf('{');\n  const last = text.lastIndexOf('}');\n  if (first >= 0 && last > first) text = text.slice(first, last + 1);\n  try {\n    analysis = JSON.parse(text);\n    if (!analysis || !Array.isArray(analysis.atividades)) {\n      analysis = null;\n      parseWarning = 'A IA respondeu, mas não retornou a lista de atividades no formato esperado.';\n    }\n  } catch {\n    parseWarning = `A IA retornou conteúdo que não pôde ser interpretado como JSON. Início: ${text.slice(0, 180)}`;\n  }\n} else {\n  const upstreamError = input.error?.message || input.message || input.description || 'A etapa de análise visual não retornou texto.';\n  parseWarning = String(upstreamError).slice(0, 300);\n}\n\n// Não interrompe a execução do webhook por uma resposta vazia da IA. A API tem\n// uma recuperação adicional usando o texto selecionável do PDF antes de exibir a revisão.\nif (!analysis) {\n  analysis = {\n    atividades: [],\n    observacao_pagina: parseWarning || 'A IA não retornou uma análise estruturada. O texto extraído do PDF será usado pela aplicação como recuperação.',\n  };\n} else if (!Array.isArray(analysis.atividades)) {\n  analysis.atividades = [];\n}\n\nreturn [{\n  json: {\n    student: original.json.student,\n    pageNumber: original.json.pageNumber,\n    fileName: original.json.fileName,\n    extractedText: original.json.extractedText || '',\n    analysis,\n    catalog: original.json.catalog,\n    tableSource: original.json.tableSource,\n    analysisWarning: parseWarning,\n  },\n  binary: original.binary || {},\n}];"
+      },
+      "id": "ufra-parse-openai-page",
+      "name": "Interpretar resposta da IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (!items.length) throw new Error('O workflow terminou sem resultados de análise.');\nconst first = items[0].json || {};\nconst activities = [];\nconst pageNotes = [];\nfor (const item of items) {\n  const pageNumber = Number(item.json.pageNumber || 1);\n  const analysis = item.json.analysis || {};\n  if (analysis.observacao_pagina) pageNotes.push(`Página ${pageNumber}: ${analysis.observacao_pagina}`);\n  for (const candidate of (Array.isArray(analysis.atividades) ? analysis.atividades : [])) {\n    activities.push({\n      ...candidate,\n      pagina_comprovante: String(candidate.pagina_comprovante || pageNumber),\n      confianca_ia: candidate.confianca_ia || 'baixa',\n    });\n  }\n}\nif (activities.length > 50) throw new Error('Foram identificadas mais de 50 atividades. Divida os comprovantes em mais de um envio.');\nreturn [{ json: {\n  ok: true,\n  student: first.student,\n  atividades: activities,\n  categorias: first.catalog?.categories || [],\n  fonte_tabela: first.tableSource || first.catalog?.source || '',\n  ano_tabela: first.catalog?.referenceYear || first.student?.ano_ingresso || '',\n  quantidade_paginas: items.length,\n  observacoes: pageNotes,\n  aviso: activities.length\n    ? 'Análise concluída. Confira e corrija as atividades na interface antes de confirmar a geração do DOCX.'\n    : 'Nenhuma atividade foi identificada automaticamente. O discente poderá adicionar e classificar linhas manualmente na interface.',\n} }];"
+      },
+      "id": "ufra-aggregate-analysis",
+      "name": "Preparar atividades para revisão",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "ufra-respond-analysis",
+      "name": "Devolver análise à aplicação",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gerar-relatorio",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ufra-webhook-generate",
+      "name": "Receber atividades confirmadas",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        850
+      ],
+      "webhookId": "b6a5ab13-a389-44cc-bb8f-a0e408d1b900"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\nconst student = body.aluno || body.student || {};\nconst activities = body.atividades;\nconst catalog = body.tabela_horas_catalog;\nconst proofs = body.comprovantes;\nif (!body.confirmacao_discente) throw new Error('A confirmação explícita do discente não foi recebida.');\nfor (const field of ['nome', 'matricula', 'email', 'ano_ingresso', 'polo', 'periodo_letivo']) {\n  if (!String(student[field] ?? '').trim()) throw new Error(`Campo obrigatório ausente: ${field}.`);\n}\nif (!Array.isArray(activities) || !activities.length) throw new Error('Nenhuma atividade revisada foi recebida.');\nif (activities.length > 50) throw new Error('O limite é de 50 atividades por formulário.');\nif (activities.some(activity => activity.confirmado_pelo_discente !== true)) {\n  throw new Error('Todas as atividades devem estar marcadas como confirmadas pelo discente.');\n}\nif (!catalog?.selectedFromRepository || !Array.isArray(catalog.categories) || !catalog.categories.length) {\n  throw new Error('A tabela da turma não foi recebida para a geração do documento.');\n}\nif (!Array.isArray(proofs) || !proofs.length || proofs.length > 30) {\n  throw new Error('O workflow precisa receber entre 1 e 30 páginas de comprovantes.');\n}\nreturn [{ json: { ...body, aluno: student, student, atividades: activities, comprovantes: proofs, tabela_horas_catalog: catalog } }];"
+      },
+      "id": "ufra-validate-confirmed",
+      "name": "Validar confirmação do discente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        850
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:3000/api/documento/gerar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "id": "ufra-generate-docx-backend",
+      "name": "Gerar DOCX com dados revisados",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        850
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "set",
+        "inputFieldName": "data",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Disposition",
+                "value": "attachment; filename=formulario-atividades-complementares.docx"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ufra-respond-docx",
+      "name": "Entregar DOCX ao discente",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        820,
+        850
+      ]
+    }
+  ],
+  "connections": {
+    "Receber comprovantes para análise": {
+      "main": [
+        [
+          {
+            "node": "Organizar páginas dos comprovantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Organizar páginas dos comprovantes": {
+      "main": [
+        [
+          {
+            "node": "Loop - páginas dos comprovantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop - páginas dos comprovantes": {
+      "main": [
+        [
+          {
+            "node": "Preparar atividades para revisão",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analisar página com OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar página com OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Interpretar resposta da IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interpretar resposta da IA": {
+      "main": [
+        [
+          {
+            "node": "Loop - páginas dos comprovantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar atividades para revisão": {
+      "main": [
+        [
+          {
+            "node": "Devolver análise à aplicação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receber atividades confirmadas": {
+      "main": [
+        [
+          {
+            "node": "Validar confirmação do discente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar confirmação do discente": {
+      "main": [
+        [
+          {
+            "node": "Gerar DOCX com dados revisados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar DOCX com dados revisados": {
+      "main": [
+        [
+          {
+            "node": "Entregar DOCX ao discente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "timezone": "America/Belem",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "executionTimeout": 300
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

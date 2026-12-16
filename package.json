@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "docx": "^9.7.1",
+    "docxtemplater": "^3.69.3",
+    "pizzip": "^3.2.0"
+  }
+}
